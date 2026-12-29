@@ -8,6 +8,7 @@
 export const DOMAIN_FEHLER = {
   LEER: 'leer',
   UNGUELTIG: 'ungueltig',
+  MEHRDEUTIG: 'mehrdeutig',
 };
 
 // Index des ersten Pfad-, Query- oder Anker-Zeichens - oder die Länge der
@@ -83,15 +84,27 @@ export function ermittleDomain(eingabe) {
     }
   } else {
     // Kein Schema: zuerst grob in "vor dem ersten Pfad/Query/Anker" und den
-    // Rest trennen. Nur wenn DORT ein "@" steht, ist es eine Mailadresse
-    // ("person@www.beispiel.de") - ein "@" im Pfad ("beispiel.de/@nutzer")
-    // oder im Query-String ("beispiel.de?email=person@beispiel.net") gehört
-    // nicht zur eigentlichen Domain der Eingabe.
+    // Rest trennen. Nur wenn DORT ein "@" steht, ist es eindeutig eine
+    // Mailadresse ("person@www.beispiel.de").
     const kopf = original.slice(0, ersterTrennerIndex(original));
     const emailDomain = domainNachLetztemAt(kopf);
     if (emailDomain) {
       rohDomain = emailDomain;
       wwwErlaubt = false;
+    } else if (/[@\uFF20\uFE6B]|%40/i.test(original)) {
+      // Auch die breiten Schreibweisen des Zeichens und "%40" zählen als "@".
+      // Ein "@" taucht erst NACH dem ersten "/", "?" oder "#" auf
+      // ("beispiel.de/@nutzer", "beispiel.de?email=person@beispiel.net",
+      // aber auch "anna.meier#team@beispiel.de" oder
+      // "anna.meier?team@beispiel.de" - der Teil vor dem "#"/"?" kann im
+      // Ortsteil einer Mailadresse stehen). Ohne Schema ist das nicht
+      // zuverlässig aufzulösen: Ist es eine Webadresse mit Mailadresse im
+      // Pfad/Query (dann gehört das "@" NICHT zur Domain), oder eine
+      // Mailadresse, deren Ortsteil zufällig wie ein Pfad/Query aussieht
+      // (dann würde der Ortsteil sonst fälschlich als Domain geprüft und an
+      // den DNS-Dienst geschickt - ein Datenschutzleck)? Beides bewusst
+      // NICHT raten: keine DNS-Abfrage, eigener Fehlergrund.
+      return { ok: false, grund: DOMAIN_FEHLER.MEHRDEUTIG };
     } else {
       // Port abschneiden, Pfad/Query/Anker sind über "kopf" schon weg.
       // Bewusst kein new URL()-Aufruf hier - aus demselben Grund wie oben.

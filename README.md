@@ -12,9 +12,13 @@ kürzt sie auf die Domain und prüft drei DNS-Einträge:
   [RFC 5321, Abschnitt 5.1](https://www.rfc-editor.org/rfc/rfc5321.html#section-5.1) darf ein
   sendender Server dann ersatzweise die Adresse der Domain selbst versuchen.
 - **SPF** ([RFC 7208](https://www.rfc-editor.org/info/rfc7208)) - Welche Server dürfen in ihrem
-  Namen senden? Der ganze Eintrag wird syntaktisch geprüft (IP-Adressen, Pflichtziele je
-  Mechanismus, Präfixlängen, Makros, `redirect=`/`exp=` höchstens einmal) - nicht nur grob
-  überflogen.
+  Namen senden? Mail-Check prüft die **Schreibweise** des ganzen Eintrags (IP-Adressen,
+  Pflichtziele je Mechanismus, Präfixlängen, Domain-Syntax, Makros, `redirect=`/`exp=` höchstens
+  einmal) - das ist mehr als ein grober Überflug, aber kein vollständiger SPF-Check: Die Ziele
+  hinter `include:` werden nicht selbst abgefragt und ausgewertet (kein Rekursieren in fremde
+  SPF-Einträge), und SPF wird nirgends tatsächlich **ausgeführt** - es gibt keine echte Absender-IP,
+  gegen die geprüft wird. Nur ein `redirect=`-Ziel wird einen einzigen Schritt weit nachgeschaut
+  (siehe Abschnitt Grenzen).
 - **DMARC** ([RFC 9989](https://www.rfc-editor.org/info/rfc9989)) - Was soll mit Mails passieren,
   die weder SPF noch DKIM bestehen?
 
@@ -117,7 +121,10 @@ Fassung, die hier umgesetzt sind:
 - **`redirect=` bei SPF:** Hat ein SPF-Eintrag keine eigene `all`-Regel, aber ein `redirect=`,
   schaut Mail-Check genau einen Schritt weit nach - nicht rekursiv durch mehrere Verweise. Schlägt
   diese eine Abfrage mit einem DNS-Fehler fehl, ist das Ergebnis grau (nicht rot); hat das Ziel
-  selbst kein gültiges SPF, ist das Ergebnis rot.
+  selbst kein gültiges SPF oder ist es dort selbst fehlerhaft, ist das Ergebnis rot. Verweist auch
+  das Ziel nur per `redirect=` weiter, ohne eigene `all`-Regel (eine Verkettung), zeigt Mail-Check
+  das ehrlich als grau an und nennt beide Ziele - es wird bewusst nicht noch einen Schritt weiter
+  gefolgt.
 - **DNS-Statuscodes:** Jeder DNS-Status außer "eindeutig gefunden" und "Domain existiert nicht"
   (zum Beispiel wenn der DNS-Dienst die Anfrage verweigert oder nicht beantworten kann) zählt
   überall als "konnte nicht geprüft werden" (grau) - nie als Rot oder Grün.
@@ -142,7 +149,10 @@ Fassung, die hier umgesetzt sind:
 
 Mail-Check läuft vollständig im Browser, ohne eigenes Backend. Deine Eingabe wird direkt im
 Browser auf den Domainnamen gekürzt (der persönliche Teil einer E-Mail-Adresse wird dafür nicht
-gebraucht und verlässt den Browser nicht). Dieser Domainname wird per DNS over HTTPS an
+gebraucht und verlässt den Browser nicht). Lässt sich bei einer Eingabe ohne `https://` nicht
+sicher genug trennen, ob ein Teil vor einem "@" zur Domain gehört oder der persönliche Teil einer
+Mailadresse ist (zum Beispiel `anna.meier#team@beispiel.de`), zeigt Mail-Check nur einen Hinweis -
+dann findet gar keine Abfrage statt. Der ermittelte Domainname wird per DNS over HTTPS an
 `cloudflare-dns.com` geschickt, um die öffentlichen DNS-Einträge abzufragen - dabei fragt
 Mail-Check je nach Befund auch zugehörige DNS-Namen ab: bei Subdomains ohne eigenen DMARC-Eintrag
 die übergeordnete(n) Domain(s) (DNS Tree Walk, siehe unten) und bei SPF-Einträgen mit `redirect=`
@@ -156,8 +166,8 @@ jede Formular-Übermittlung (`form-action 'none'`).
 
 ## Versionshinweis
 
-Version 0.5.0 wurde zusätzlich von ChatGPT (Astra) geprüft, die gefundenen Fehler sind in 0.5.1
-behoben.
+Die Versionen 0.5.0 und 0.5.1 wurden zusätzlich von ChatGPT (Astra) geprüft, die gefundenen Fehler
+sind in 0.5.2 behoben.
 
 ## Aufbau
 
@@ -171,7 +181,8 @@ public/js/dmarc.js     DMARC-Eintrag auslesen und bewerten (reine Logik, geteste
 public/js/mx.js        MX-Einträge auslesen und bewerten (reine Logik, getestet)
 public/js/urteil.js    Gesamturteil aus SPF+DMARC (reine Logik, getestet)
 public/js/dns.js       DNS over HTTPS abfragen (Netzschicht)
-public/js/app.js       Verbindet DNS-Abfragen, Auswertung und Anzeige
+public/js/pruefung.js  Kompletter Prüfablauf, DNS-Funktion als Parameter (reine Logik, getestet)
+public/js/app.js       Oberfläche: ruft pruefung.js auf und zeigt dessen Ergebnis an
 test/                  Tests für die reine Logik (node --test)
 ```
 

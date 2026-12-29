@@ -1,18 +1,10 @@
-// DOM- und Netz-Orchestrierung. Holt sich die reine Auswertungslogik aus den
-// anderen Modulen und zeigt deren Ergebnis an. DNS-Inhalte sind fremde Daten
-// und werden deshalb ausschließlich per textContent gesetzt, nie per
-// innerHTML.
-import { ermittleDomain, elternDomains } from './domain.js';
-import { frageDns, antwortWerte, DNS_STATUS, istFehlerStatus } from './dns.js';
-import { parseSpfAntworten, bewerteSpf, ergaenzeMailkontext as spfMitMailkontext } from './spf.js';
-import {
-  parseDmarcAntworten,
-  bewerteDmarc,
-  waehleVererbteDmarcRegel,
-  ergaenzeMailkontext as dmarcMitMailkontext,
-} from './dmarc.js';
-import { parseMxAntworten, bewerteMx } from './mx.js';
-import { berechneGesamturteil } from './urteil.js';
+// DOM-Orchestrierung. Holt sich den fertigen Prüfablauf aus js/pruefung.js
+// (dort steckt die eigentliche Logik, ganz ohne DOM) und zeigt dessen
+// Ergebnis nur noch an. DNS-Inhalte sind fremde Daten und werden deshalb
+// ausschließlich per textContent gesetzt, nie per innerHTML.
+import { ermittleDomain, DOMAIN_FEHLER } from './domain.js';
+import { frageDns } from './dns.js';
+import { fuehrePruefungDurch } from './pruefung.js';
 
 const form = document.getElementById('check-form');
 const eingabeFeld = document.getElementById('domain-eingabe');
@@ -33,16 +25,6 @@ const STATUS_WORT = {
 
 function leeren(element) {
   while (element.firstChild) element.removeChild(element.firstChild);
-}
-
-function grauesErgebnis(titel, bedeutung) {
-  return { status: 'grau', titel, bedeutung, aktion: null, raw: null };
-}
-
-function netzfehlerText(antwort) {
-  return antwort.grund === 'timeout'
-    ? 'Die Abfrage hat zu lange gedauert.'
-    : 'Die Abfrage beim DNS-Dienst ist fehlgeschlagen. Das kann an deiner Internetverbindung liegen.';
 }
 
 function erzeugeKarte({ name, status, titel, bedeutung, aktion, raw, quelle }) {
@@ -160,117 +142,24 @@ function erzeugeGlobaleMeldung(titel, text) {
   return karte;
 }
 
-// Löst einen redirect=-Verweis auf und liefert das Ergebnis in der Form, die
-// js/spf.js#bewerteSpf erwartet (siehe dort für die drei möglichen "art"-Werte).
-async function loeseSpfRedirectAuf(zielDomain) {
-  const zielAntwort = await frageDns(zielDomain, 'TXT');
-  if (!zielAntwort.ok) return { art: 'netzfehler' };
-  if (istFehlerStatus(zielAntwort.daten.Status)) return { art: 'netzfehler' };
-  if (zielAntwort.daten.Status === DNS_STATUS.NXDOMAIN) return { art: 'fehler' };
-  const zielGeparst = parseSpfAntworten(antwortWerte(zielAntwort.daten, 16));
-  if (!zielGeparst.gefunden || zielGeparst.mehrfach) return { art: 'fehler' };
-  return { art: 'aufgeloest', all: zielGeparst.all };
-}
-
-async function pruefeDomain(domain) {
-  const [mxAntwort, txtAntwort] = await Promise.all([
-    frageDns(domain, 'MX'),
-    frageDns(domain, 'TXT'),
-  ]);
-
-  const nxdomain =
-    (mxAntwort.ok && mxAntwort.daten.Status === DNS_STATUS.NXDOMAIN) ||
-    (txtAntwort.ok && txtAntwort.daten.Status === DNS_STATUS.NXDOMAIN);
-
-  if (nxdomain) {
-    return { nxdomain: true };
-  }
-
-  // --- MX ---
-  let mxErgebnis;
-  if (!mxAntwort.ok) {
-    mxErgebnis = grauesErgebnis('MX konnte nicht geprüft werden', netzfehlerText(mxAntwort));
-  } else if (istFehlerStatus(mxAntwort.daten.Status)) {
-    mxErgebnis = grauesErgebnis(
-      'MX konnte nicht geprüft werden',
-      'Der DNS-Dienst konnte gerade keine eindeutige Antwort liefern.',
-    );
-  } else {
-    mxErgebnis = bewerteMx(parseMxAntworten(antwortWerte(mxAntwort.daten, 15)));
-  }
-
-  // --- DMARC (mit Vererbung bei Subdomains, DNS Tree Walk nach RFC 9989) ---
-  // Wird vor SPF ausgewertet, weil die SPF-Empfehlung wissen muss, ob DMARC
-  // bereits auf quarantine/reject verschärft ist (dann ist ~all kein Mangel).
-  let dmarcErgebnis;
-  const eigeneDmarcAntwort = await frageDns(`_dmarc.${domain}`, 'TXT');
-  if (!eigeneDmarcAntwort.ok) {
-    dmarcErgebnis = grauesErgebnis('DMARC konnte nicht geprüft werden', netzfehlerText(eigeneDmarcAntwort));
-  } else if (istFehlerStatus(eigeneDmarcAntwort.daten.Status)) {
-    dmarcErgebnis = grauesErgebnis(
-      'DMARC konnte nicht geprüft werden',
-      'Der DNS-Dienst konnte gerade keine eindeutige Antwort liefern.',
-    );
-  } else {
-    let geparst = parseDmarcAntworten(antwortWerte(eigeneDmarcAntwort.daten, 16));
-    let abgeleitetVon = null;
-
-    if (!geparst.gefunden) {
-      // Alle Elternebenen parallel abfragen (nicht nacheinander) - die
-      // Auswahl, welche Ebene gilt, übernimmt die reine, getestete Funktion
-      // waehleVererbteDmarcRegel danach anhand der gesammelten Ergebnisse.
-      const elternListe = elternDomains(domain);
-      const elternAntworten = await Promise.all(elternListe.map((eltern) => frageDns(`_dmarc.${eltern}`, 'TXT')));
-      const ebenen = elternListe.map((eltern, i) => {
-        const antwort = elternAntworten[i];
-        if (!antwort.ok || istFehlerStatus(antwort.daten.Status)) {
-          return { domain: eltern, ok: false };
-        }
-        return { domain: eltern, ok: true, geparst: parseDmarcAntworten(antwortWerte(antwort.daten, 16)) };
-      });
-      const auswahl = waehleVererbteDmarcRegel(ebenen);
-      if (auswahl.art === 'grau') {
-        dmarcErgebnis = grauesErgebnis(
-          'DMARC konnte nicht vollständig geprüft werden',
-          'Beim Nachsehen in einer übergeordneten Domain ist eine Abfrage fehlgeschlagen.',
-        );
-      } else if (auswahl.art === 'gefunden') {
-        geparst = auswahl.geparst;
-        abgeleitetVon = auswahl.domain;
-      }
-    }
-
-    if (!dmarcErgebnis) {
-      dmarcErgebnis = bewerteDmarc({ geparst, eigeneDomain: domain, abgeleitetVon });
-    }
-  }
-
-  // --- SPF ---
-  let spfErgebnis;
-  if (!txtAntwort.ok) {
-    spfErgebnis = grauesErgebnis('SPF konnte nicht geprüft werden', netzfehlerText(txtAntwort));
-  } else if (istFehlerStatus(txtAntwort.daten.Status)) {
-    spfErgebnis = grauesErgebnis(
-      'SPF konnte nicht geprüft werden',
-      'Der DNS-Dienst konnte gerade keine eindeutige Antwort liefern.',
-    );
-  } else {
-    const spfGeparst = parseSpfAntworten(antwortWerte(txtAntwort.daten, 16));
-    let redirect = null;
-    if (spfGeparst.gefunden && !spfGeparst.mehrfach && !spfGeparst.all && spfGeparst.redirect) {
-      redirect = await loeseSpfRedirectAuf(spfGeparst.redirect);
-    }
-    spfErgebnis = bewerteSpf(spfGeparst, { redirect, dmarcVerschaerft: dmarcErgebnis.status === 'gruen' });
-  }
-
-  return { nxdomain: false, mx: mxErgebnis, spf: spfErgebnis, dmarc: dmarcErgebnis };
-}
-
 function setzeLadezustand(aktiv) {
   ladenAnzeige.hidden = !aktiv;
   absenden.disabled = aktiv;
   eingabeFeld.disabled = aktiv;
 }
+
+// Fehlertexte zu den Eingabefehler-Gründen aus js/domain.js#DOMAIN_FEHLER.
+// MEHRDEUTIG (0.5.2): ein "@" taucht erst nach dem ersten "/", "?" oder "#"
+// auf - das kann der Ortsteil einer Mailadresse mit Sonderzeichen sein oder
+// der Teil einer Webadresse mit einer E-Mail im Pfad/Query. Beides lässt sich
+// ohne Schema nicht zuverlässig unterscheiden - deshalb hier bewusst KEINE
+// DNS-Abfrage, siehe js/pruefung.js und js/domain.js.
+const EINGABEFEHLER_TEXT = {
+  [DOMAIN_FEHLER.LEER]: 'Bitte gib eine Domain, E-Mail-Adresse oder Internetadresse ein.',
+  [DOMAIN_FEHLER.MEHRDEUTIG]:
+    'Wir konnten nicht sicher erkennen, welche Domain du meinst. Bitte gib nur die Domain ein, zum Beispiel beispiel.de.',
+  [DOMAIN_FEHLER.UNGUELTIG]: 'Das sieht nicht nach einer gültigen Domain aus. Bitte prüfe die Eingabe.',
+};
 
 form.addEventListener('submit', async (ereignis) => {
   ereignis.preventDefault();
@@ -281,30 +170,36 @@ form.addEventListener('submit', async (ereignis) => {
   geprueftDomainText.textContent = '';
 
   const eingabe = eingabeFeld.value;
-  const domainErgebnis = ermittleDomain(eingabe);
 
-  if (!domainErgebnis.ok) {
-    const text =
-      domainErgebnis.grund === 'leer'
-        ? 'Bitte gib eine Domain, E-Mail-Adresse oder Internetadresse ein.'
-        : 'Das sieht nicht nach einer gültigen Domain aus. Bitte prüfe die Eingabe.';
-    const p = document.createElement('p');
-    p.textContent = text;
-    p.setAttribute('role', 'alert');
-    fehlerBox.append(p);
-    eingabeFeld.focus();
-    return;
+  // Günstige, rein synchrone Vorprüfung (dieselbe Funktion, die
+  // fuehrePruefungDurch unten ohnehin selbst zuerst aufruft) - nur um zu
+  // entscheiden, ob der Ladezustand gezeigt wird: bei einem Eingabefehler
+  // (auch MEHRDEUTIG) läuft gar keine DNS-Abfrage, da soll auch kein
+  // Ladezustand aufblitzen.
+  const vorabDomainErgebnis = ermittleDomain(eingabe);
+  if (vorabDomainErgebnis.ok) {
+    setzeLadezustand(true);
   }
 
-  setzeLadezustand(true);
-  geprueftDomainText.textContent = domainErgebnis.wurdeUmgewandelt
-    ? `Geprüfte Domain: ${domainErgebnis.eingabe} (als ${domainErgebnis.domain} an den DNS-Dienst gesendet)`
-    : `Geprüfte Domain: ${domainErgebnis.domain} (wird an den DNS-Dienst von Cloudflare gesendet)`;
-
   try {
-    const ergebnis = await pruefeDomain(domainErgebnis.domain);
+    const ablauf = await fuehrePruefungDurch(eingabe, { frageDns });
 
-    if (ergebnis.nxdomain) {
+    if (ablauf.art === 'eingabefehler') {
+      const text = EINGABEFEHLER_TEXT[ablauf.grund] || EINGABEFEHLER_TEXT[DOMAIN_FEHLER.UNGUELTIG];
+      const p = document.createElement('p');
+      p.textContent = text;
+      p.setAttribute('role', 'alert');
+      fehlerBox.append(p);
+      eingabeFeld.focus();
+      return;
+    }
+
+    const { domainErgebnis } = ablauf;
+    geprueftDomainText.textContent = domainErgebnis.wurdeUmgewandelt
+      ? `Geprüfte Domain: ${domainErgebnis.eingabe} (als ${domainErgebnis.domain} an den DNS-Dienst gesendet)`
+      : `Geprüfte Domain: ${domainErgebnis.domain} (wird an den DNS-Dienst von Cloudflare gesendet)`;
+
+    if (ablauf.art === 'nxdomain') {
       ergebnisListe.append(
         erzeugeGlobaleMeldung(
           'Diese Domain scheint es nicht zu geben',
@@ -316,22 +211,11 @@ form.addEventListener('submit', async (ereignis) => {
       return;
     }
 
-    // MX beeinflusst, ob -all/p=reject sofort möglich wären (siehe
-    // js/spf.js#ergaenzeMailkontext und js/dmarc.js#ergaenzeMailkontext).
-    const empfaengtMails = ergebnis.mx.empfaengtMails !== false;
-    const spf = spfMitMailkontext(ergebnis.spf, { empfaengtMails });
-    const dmarc = dmarcMitMailkontext(ergebnis.dmarc, { empfaengtMails });
-
-    const urteil = berechneGesamturteil({
-      spfStatus: ergebnis.spf.status,
-      spfCode: ergebnis.spf.code,
-      dmarcStatus: ergebnis.dmarc.status,
-      dmarcAktion: ergebnis.dmarc.aktion,
-    });
+    const { mx, spf, dmarc, urteil } = ablauf;
     ergebnisListe.append(erzeugeGesamturteilKarte(urteil));
 
     const eintraege = [
-      { name: 'MX (Mail-Empfang)', ...ergebnis.mx },
+      { name: 'MX (Mail-Empfang)', ...mx },
       { name: 'SPF', ...spf },
       { name: 'DMARC', ...dmarc },
     ];

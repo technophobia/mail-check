@@ -275,3 +275,141 @@ test('S03: Mechanismen hinter all werden zwar ignoriert, müssen aber syntaktisc
 test('S03: Groß-/Kleinschreibung ist bei Mechanismusnamen egal', () => {
   assert.equal(bewerte(['"v=spf1 IP4:192.0.2.1 -ALL"']).status, 'gruen');
 });
+
+// --- Zweiter Prüfbericht (0.5.2) ---
+
+import { istGueltigeIPv6, istGueltigeDomainSpec } from '../public/js/spf.js';
+import net from 'node:net';
+
+test('MODIFIER: afoo=bar, mxfoo=bar, all2=x und include-x=1 sind gültige unbekannte Modifier, keine kaputten Mechanismen', () => {
+  assert.equal(bewerte(['"v=spf1 afoo=bar -all"']).status, 'gruen');
+  assert.equal(bewerte(['"v=spf1 mxfoo=bar -all"']).status, 'gruen');
+  assert.equal(bewerte(['"v=spf1 all2=x -all"']).status, 'gruen');
+  assert.equal(bewerte(['"v=spf1 include-x=1 -all"']).status, 'gruen');
+});
+
+test('MODIFIER: ein unbekannter Modifier mit leerem Wert ist gültig (macro-string darf leer sein)', () => {
+  assert.equal(bewerte(['"v=spf1 ra= -all"']).status, 'gruen');
+});
+
+test('MODIFIER: a:example.org bleibt ein echter Mechanismus, wird nicht als Modifier verwechselt', () => {
+  const r = bewerte(['"v=spf1 a:example.org -all"']);
+  assert.equal(r.status, 'gruen');
+});
+
+test('MODIFIER: redirect= mit leerem Ziel ist fehlerhaft, nicht ein harmloser leerer Modifier', () => {
+  assert.equal(bewerte(['"v=spf1 redirect="']).status, 'rot');
+});
+
+test('REDIRECT: Ziel mit eigenem fehlerhaften SPF-Eintrag wird als Fehler gewertet (zielGeparst.fehlerhaft)', () => {
+  const r = bewerteSpf(parseSpfAntworten(['"v=spf1 redirect=ziel.beispiel.de"']), {
+    redirect: { art: 'fehler' },
+  });
+  assert.equal(r.status, 'rot');
+  assert.equal(r.code, 'SPF_UNGUELTIG');
+});
+
+test('REDIRECT: verkettetes redirect= ohne eigenes all wird ehrlich als solches angezeigt (grau), nicht als "unvollständig" getarnt', () => {
+  const r = bewerteSpf(parseSpfAntworten(['"v=spf1 redirect=erstes.beispiel.de"']), {
+    redirect: { art: 'verkettet', ziel: 'zweites.beispiel.de' },
+  });
+  assert.equal(r.status, 'grau');
+  assert.equal(r.code, 'SPF_GRAU');
+  assert.match(r.bedeutung, /erstes\.beispiel\.de/);
+  assert.match(r.bedeutung, /zweites\.beispiel\.de/);
+});
+
+test('IPv6: 2001:db8:0:0:0:0:192.0.2.1 ist gültig (6 ausgeschriebene Gruppen plus IPv4-Ende als 2 Gruppen, keine Kompression)', () => {
+  assert.equal(istGueltigeIPv6('2001:db8:0:0:0:0:192.0.2.1'), true);
+  assert.equal(bewerte(['"v=spf1 ip6:2001:db8:0:0:0:0:192.0.2.1 -all"']).status, 'gruen');
+});
+
+test('IPv6: Zonen-Angabe mit % ist in SPF ungültig, auch wenn das Betriebssystem sie kennt', () => {
+  assert.equal(istGueltigeIPv6('fe80::1%eth0'), false);
+});
+
+test('IPv6: Abgleich gegen net.isIPv6 über eine breite Beispielsammlung (einzige erwartete Abweichung: Zonen-Angaben)', () => {
+  const gueltig = [
+    '::1', '::', '2001:db8::1', '2001:db8::', '2001:db8:0:0:0:0:192.0.2.1',
+    '2001:db8:0:0:8a2e:370:7334:1234', '::ffff:192.0.2.1', '2001:db8::192.0.2.33',
+    '1:2:3:4:5:6:7:8', 'fe80::1', '::ffff:0:192.0.2.1',
+    '2001:0db8:85a3:0000:0000:8a2e:0370:7334', '1:2:3:4:5:6:1.2.3.4',
+  ];
+  const ungueltig = [
+    '1:2:3:4:5:6:7:8:9', '1::2::3', ':1:2:3:4:5:6:7', '1:2:3:4:5:6:7:',
+    '12345::1', 'nicht-valide', '::192.0.2.1.2', '1:2:3:4:5:6:7:1.2.3.4', '::g',
+    '2001:db8:0:0:0:0:0:192.0.2.1',
+  ];
+  for (const wert of gueltig) {
+    assert.equal(istGueltigeIPv6(wert), true, `sollte gültig sein: ${wert}`);
+    assert.equal(net.isIPv6(wert), true, `Node widerspricht bei: ${wert}`);
+  }
+  for (const wert of ungueltig) {
+    assert.equal(istGueltigeIPv6(wert), false, `sollte ungültig sein: ${wert}`);
+    assert.equal(net.isIPv6(wert), false, `Node widerspricht bei: ${wert}`);
+  }
+});
+
+test('DOMAIN-SYNTAX: include:localhost wird abgelehnt (kein Punkt, kein domain-end)', () => {
+  const r = bewerte(['"v=spf1 include:localhost -all"']);
+  assert.equal(r.status, 'rot');
+  assert.equal(r.code, 'SPF_UNGUELTIG');
+});
+
+test('DOMAIN-SYNTAX: include:a..b wird abgelehnt (leeres Label, dokumentierte Verschärfung über die ABNF hinaus)', () => {
+  const r = bewerte(['"v=spf1 include:a..b -all"']);
+  assert.equal(r.status, 'rot');
+});
+
+test('DOMAIN-SYNTAX: toplabel darf nicht rein numerisch sein', () => {
+  assert.equal(istGueltigeDomainSpec('beispiel.123'), false);
+});
+
+test('DOMAIN-SYNTAX: toplabel darf nicht mit Bindestrich beginnen oder enden', () => {
+  assert.equal(istGueltigeDomainSpec('beispiel.-de'), false);
+  assert.equal(istGueltigeDomainSpec('beispiel.de-'), false);
+});
+
+test('DOMAIN-SYNTAX: Unterstrich in einem vorderen Label-Teil bleibt gültig (z.B. _spf, _dmarc)', () => {
+  assert.equal(istGueltigeDomainSpec('_spf.beispiel.de'), true);
+  assert.equal(bewerte(['"v=spf1 include:_spf.beispiel.de -all"']).status, 'gruen');
+});
+
+test('DOMAIN-SYNTAX: ein abschließender Punkt (DNS-Schreibweise) bleibt gültig', () => {
+  assert.equal(istGueltigeDomainSpec('beispiel.de.'), true);
+});
+
+test('DOMAIN-SYNTAX: domain-spec, die selbst in einer Makro-Expansion endet, ist gültig (domain-end über Makro)', () => {
+  assert.equal(istGueltigeDomainSpec('_spf.%{d}'), true);
+});
+
+test('DOMAIN-SYNTAX: Makrobuchstaben c, r, t sind außerhalb von exp= ungültig', () => {
+  assert.equal(istGueltigeDomainSpec('%{c}.beispiel.de'), false);
+  assert.equal(istGueltigeDomainSpec('%{r}.beispiel.de'), false);
+  assert.equal(istGueltigeDomainSpec('%{t}.beispiel.de'), false);
+});
+
+test('DOMAIN-SYNTAX: Makrobuchstaben c, r, t sind innerhalb von exp= gültig', () => {
+  assert.equal(istGueltigeDomainSpec('%{c}.beispiel.de', { makroKontext: 'exp' }), true);
+  assert.equal(bewerte(['"v=spf1 -all exp=%{c}.beispiel.de"']).status, 'gruen');
+});
+
+test('DOMAIN-SYNTAX: mindestens 30 echte SPF-Mechanismus-Ziele ergeben keinen falschen Alarm', () => {
+  const echteZiele = [
+    '_spf.google.com', '_spf.salesforce.com', 'spf.protection.outlook.com',
+    'amazonses.com', 'mailgun.org', 'sendgrid.net', '_spf.facebook.com',
+    'servers.mcsv.net', 'spf.mandrillapp.com', '_spf.github.com',
+    'spf1.hubspotemail.net', '_spf.atlassian.com', 'spf.zendesk.com',
+    'mail.zendesk.com', '_spf.intuit.com', 'spf-a.outlook.com',
+    'spf-b.outlook.com', '_netblocks.mimecast.com', '_netblocks2.mimecast.com',
+    'spf.protonmail.ch', 'bounce.shopifyemail.com', '_spf.qualtrics.com',
+    'stspg-customer.com', 'spf.freshdesk.com', '_spf.slack.com',
+    'spf.zoom.us', 'mail.stripe.com', '_spf.paypal.com', '_spf.dropboxmail.com',
+    '_spf.createsend.com', 'spf.mailjet.com',
+  ];
+  assert.ok(echteZiele.length >= 30);
+  for (const ziel of echteZiele) {
+    assert.equal(istGueltigeDomainSpec(ziel), true, `sollte gültig sein: ${ziel}`);
+    assert.equal(bewerte([`"v=spf1 include:${ziel} -all"`]).status, 'gruen', `kein falscher Alarm bei: ${ziel}`);
+  }
+});

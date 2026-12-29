@@ -125,10 +125,52 @@ test('E-Mail mit www-Subdomain prüft die Subdomain, kein automatisches www-Entf
   assert.equal(r.domain, 'www.example.org');
 });
 
-test('Webadresse ohne Schema mit E-Mail im Query-String prüft trotzdem die Hauptdomain', () => {
+// S04-2 (Zweiter Prüfbericht): Ein "@" erst NACH dem ersten /,?,# ist ohne
+// Schema nicht zuverlässig aufzulösen (Webadresse mit Mailadresse im
+// Query/Pfad vs. Mailadresse mit Sonderzeichen im Ortsteil) - deshalb jetzt
+// bewusst MEHRDEUTIG statt eine der beiden Lesarten zu raten. Das ersetzt die
+// frühere 0.5.1-Entscheidung, hier "example.org" zu prüfen - nicht mehr
+// sicher genug, weil der Ortsteil einer echten Mailadresse sonst als Domain
+// an den DNS-Dienst geschickt werden könnte (siehe unten, DATENSCHUTZ-Fälle).
+
+test('Webadresse ohne Schema mit E-Mail im Query-String ist mehrdeutig, keine Domain wird geprüft', () => {
   const r = ermittleDomain('example.org?email=person@example.net');
+  assert.equal(r.ok, false);
+  assert.equal(r.grund, DOMAIN_FEHLER.MEHRDEUTIG);
+});
+
+test('DATENSCHUTZ: Ortsteil mit "#" vor dem "@" wird nicht als Domain geprüft (sonst Leck des persönlichen Teils)', () => {
+  const r = ermittleDomain('anna.meier#team@example.org');
+  assert.equal(r.ok, false);
+  assert.equal(r.grund, DOMAIN_FEHLER.MEHRDEUTIG);
+});
+
+test('DATENSCHUTZ: Ortsteil mit "?" vor dem "@" wird nicht als Domain geprüft', () => {
+  const r = ermittleDomain('anna.meier?team@example.org');
+  assert.equal(r.ok, false);
+  assert.equal(r.grund, DOMAIN_FEHLER.MEHRDEUTIG);
+});
+
+test('DATENSCHUTZ: Ortsteil mit "/" vor dem "@" wird nicht als Domain geprüft', () => {
+  const r = ermittleDomain('anna.meier/team@example.org');
+  assert.equal(r.ok, false);
+  assert.equal(r.grund, DOMAIN_FEHLER.MEHRDEUTIG);
+});
+
+test('mit Schema (https://) davor bleibt dieselbe Art von Eingabe eindeutig (Autoritaet vs. Query klar getrennt)', () => {
+  const r = ermittleDomain('https://example.org?email=person@example.net');
   assert.equal(r.ok, true);
   assert.equal(r.domain, 'example.org');
+});
+
+test('DATENSCHUTZ: mailto: mit Anzeigename vor der eigentlichen Adresse schickt nie den Anzeigenamen/Ortsteil an DNS', () => {
+  // "Anna Meier <anna.meier@example.org>" roh eingefügt (kein mailto:-Praefix,
+  // kein Schema) - der Leerzeichen-/Sonderzeichen-Teil vor dem letzten "@"
+  // darf unter keinen Umständen zur geprüften Domain werden.
+  const r = ermittleDomain('Anna Meier <anna.meier@example.org>');
+  if (r.ok) {
+    assert.doesNotMatch(r.domain, /anna|meier/i);
+  }
 });
 
 test('mailto-Link mit E-Mail im Query-String (subject=) verwechselt deren "@" nicht mit dem eigentlichen Ziel', () => {
@@ -143,10 +185,10 @@ test('URL mit Benutzerteil (user:pw@host) prüft den Host, nicht den Benutzertei
   assert.equal(r.domain, 'example.org');
 });
 
-test('schemalose Eingabe mit "@" im Pfad wird nicht als E-Mail-Adresse missverstanden', () => {
+test('schemalose Eingabe mit "@" im Pfad ist ebenfalls mehrdeutig (kein Schema zum eindeutigen Trennen)', () => {
   const r = ermittleDomain('example.org/@user/page');
-  assert.equal(r.ok, true);
-  assert.equal(r.domain, 'example.org');
+  assert.equal(r.ok, false);
+  assert.equal(r.grund, DOMAIN_FEHLER.MEHRDEUTIG);
 });
 
 test('vollständige URL mit "@" im Pfad wird über die URL-API korrekt aufgelöst', () => {
@@ -177,4 +219,14 @@ test('Unterstrich in der Domain wird abgelehnt', () => {
   const r = ermittleDomain('bei_spiel.de');
   assert.equal(r.ok, false);
   assert.equal(r.grund, DOMAIN_FEHLER.UNGUELTIG);
+});
+
+test('DATENSCHUTZ: breites @-Zeichen und "%40" hinter "#" oder "?" gelten als mehrdeutig', () => {
+  for (const eingabe of [
+    'anna.meier#team\uFF20example.org',
+    'anna.meier?team\uFE6Bexample.org',
+    'anna.meier?team%40example.org',
+  ]) {
+    assert.deepEqual(ermittleDomain(eingabe), { ok: false, grund: DOMAIN_FEHLER.MEHRDEUTIG }, eingabe);
+  }
 });
