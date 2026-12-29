@@ -1,0 +1,397 @@
+/* mail-check: eigenständiges Stylesheet, keine externen Schriften oder
+   Icon-Bibliotheken, kein Nachladen von technophobia.dev und kein
+   Etch/ACSS-Code. Die Farbwerte selbst sind aber direkt von dort
+   übernommen (technophobia.dev, Stand 29.12.2026: acss-framework-3.css für
+   die ACSS-Basisrollen --primary/--tertiary/--base/..., main-1.css für die
+   Ableitung zu Papier/Tinte/Leise/Linie/Fläche/Link). Teal (--primary) ist
+   die Hauptfarbe. Das Orange der Originalpalette (--secondary) wird hier
+   bewusst gar nicht verwendet, damit nichts mit der gelben Ampel verwechselt
+   werden kann. */
+
+:root {
+  color-scheme: light dark;
+
+  /* ACSS-Basisrollen, Werte unverändert aus acss-framework-3.css. */
+  --base: oklch(23.2066742188% 0.0232060198 186.1992820144deg);
+  --base-ultra-light: oklch(95% 0.023 186.1992820144deg);
+  --base-light: oklch(85% 0.023 186.1992820144deg);
+  --base-semi-light: oklch(65% 0.023 186.1992820144deg);
+  --base-semi-dark: oklch(35% 0.023 186.1992820144deg);
+  --base-ultra-dark: oklch(10% 0.023 186.1992820144deg);
+  --neutral-ultra-light: oklch(95% 0 198.4349488229deg);
+  --white: #fff;
+
+  --primary: oklch(69.9594848451% 0.1200076284 185.0076108491deg);
+  --primary-ultra-light: oklch(95% 0.082 185.0076108491deg);
+  --primary-light: oklch(85% 0.12 185.0076108491deg);
+  --primary-hover: oklch(80.5% 0.12 185.0076108491deg);
+  --primary-dark: oklch(25% 0.059 185.0076108491deg);
+
+  --tertiary: oklch(46.876605062% 0.0812342156 183.3623427635deg);
+
+  /* Ableitung zu Papier/Tinte/Leise/Linie/Fläche/Link/Fokus - dieselben
+     light-dark()/color-mix()-Formeln wie main-1.css (dort --tph-papier,
+     --tph-tinte, --tph-leise, --tph-linie, --tph-flaeche, --tph-link),
+     hier nur umbenannt. */
+  --blech: color-mix(in oklab, var(--base-ultra-light) 45%, var(--neutral-ultra-light));
+  --bg: light-dark(var(--white), color-mix(in oklab, var(--base) 65%, var(--base-ultra-dark)));
+  --fg: light-dark(var(--base), var(--base-ultra-light));
+  --muted: light-dark(color-mix(in oklab, var(--base) 72%, var(--white)), color-mix(in oklab, var(--base-light) 75%, var(--base-semi-light)));
+  /* --base-light/--base-semi-dark (die wörtlichen technophobia-Werte für
+     "Linie") sind als Rahmenfarbe zu kontrastarm gegen Papier und Fläche
+     (unter 2:1) - eigene, dunklere/hellere Abstufung derselben Farbfamilie
+     (gleicher Farbton/gleiche Sättigung), geprüft auf mindestens 3:1. */
+  --rand: light-dark(oklch(62% 0.023 186.1992820144deg), oklch(58% 0.023 186.1992820144deg));
+  --karte-bg: light-dark(color-mix(in oklab, var(--blech) 75%, var(--white)), color-mix(in oklab, var(--base) 80%, var(--base-semi-dark)));
+  --link: light-dark(var(--tertiary), var(--primary-light));
+  /* Fokus-Standardfarbe im Original (acss-framework-3.css): --focus-color:
+     var(--tph-tinte) - Umrandung in Tintenfarbe, nicht in der Hauptfarbe. */
+  --fokus: var(--fg);
+
+  /* Heller Knopftext (--primary-ultra-light, wie bei technophobia) fällt auf
+     dem Teal-Ton unter 2,5:1 - dunkle Tinte statt dessen, geprüft auf
+     mindestens 4,5:1 in beide Richtungen (auch im Hover). */
+  --primary-fg: var(--base);
+
+  --gruen: light-dark(oklch(42% 0.11 155deg), oklch(78% 0.13 155deg));
+  --gelb: light-dark(oklch(45% 0.13 75deg), oklch(80% 0.14 85deg));
+  /* Der Punkt darf heller sein als das Wort "Gelb" (3:1 statt 4,5:1), sonst
+     wirkt er im hellen Modus braun. */
+  --gelb-punkt: light-dark(oklch(63% 0.135 75deg), oklch(80% 0.14 85deg));
+  --rot: light-dark(oklch(48% 0.19 25deg), oklch(78% 0.15 25deg));
+  --grau: light-dark(oklch(45% 0.01 230deg), oklch(70% 0.01 230deg));
+  /* "Info" ist bewusst keine Ampelfarbe (MX wertet nicht, sondern ordnet nur
+     ein) - wiederverwendet wird deshalb der Link-Ton. Das flache --primary
+     wäre als Schrift im hellen Modus zu blass. */
+  --info: var(--link);
+
+  --radius: 0.75rem;
+  --schrift: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --mono: ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html {
+  color-scheme: light dark;
+}
+
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--fg);
+  font-family: var(--schrift);
+  line-height: 1.6;
+  text-wrap: pretty;
+}
+
+a {
+  color: var(--link);
+}
+
+.seite {
+  max-width: 42rem;
+  margin-inline: auto;
+  padding: clamp(1rem, 4vw, 2.5rem) clamp(1rem, 4vw, 1.5rem) 3rem;
+}
+
+.kopf {
+  margin-bottom: 1.5rem;
+}
+
+.kopf__marke {
+  font-size: 0.95rem;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  color: var(--muted);
+  text-decoration: none;
+}
+
+.kopf__marke:hover,
+.kopf__marke:focus-visible {
+  /* var(--primary) ist im Hellmodus gegen Papier zu kontrastarm (2,5:1) -
+     die Link-Rolle besteht 4,5:1 in beiden Modi und passt ohnehin besser,
+     weil dies ein Link ist. */
+  color: var(--link);
+}
+
+h1 {
+  font-size: clamp(1.6rem, 4vw, 2.2rem);
+  line-height: 1.2;
+  margin: 0.5rem 0 0.25rem;
+  text-wrap: balance;
+}
+
+.unter {
+  color: var(--muted);
+  margin: 0 0 1.5rem;
+  max-width: 38rem;
+}
+
+.datenschutz-hinweis {
+  font-size: 0.9rem;
+  color: var(--muted);
+  background: var(--karte-bg);
+  border: 1px solid var(--rand);
+  border-radius: var(--radius);
+  padding: 0.75rem 1rem;
+  margin: 0 0 1.75rem;
+}
+
+form {
+  display: grid;
+  gap: 0.75rem;
+  margin-bottom: 0.5rem;
+}
+
+label {
+  font-weight: 600;
+  font-size: 0.95rem;
+}
+
+.eingabe-zeile {
+  display: flex;
+  gap: 0.5rem;
+  flex-wrap: wrap;
+}
+
+input[type='text'] {
+  flex: 1 1 16rem;
+  min-width: 0;
+  padding: 0.65rem 0.8rem;
+  font-size: 1rem;
+  border: 1px solid var(--rand);
+  border-radius: var(--radius);
+  background: var(--karte-bg);
+  color: var(--fg);
+}
+
+input[type='text']:focus-visible {
+  outline: 2px solid var(--fokus);
+  outline-offset: 1px;
+}
+
+button {
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+  border: none;
+  border-radius: var(--radius);
+  padding: 0.65rem 1.25rem;
+  background: var(--primary);
+  color: var(--primary-fg);
+  transition: background-color 0.15s ease;
+}
+
+button:hover {
+  background: var(--primary-hover);
+}
+
+button:focus-visible {
+  outline: 2px solid var(--fokus);
+  outline-offset: 2px;
+}
+
+button:disabled,
+input:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.fehler p {
+  color: var(--rot);
+  font-weight: 600;
+  margin: 0.25rem 0 0;
+}
+
+.lade-anzeige {
+  color: var(--muted);
+  margin: 0.5rem 0 0;
+}
+
+.geprueft-domain {
+  font-size: 0.9rem;
+  color: var(--muted);
+  margin: 1rem 0 0;
+  word-break: break-word;
+}
+
+.ergebnis-zusammenfassung {
+  font-weight: 600;
+  margin: 1rem 0 0;
+}
+
+.ergebnis-liste {
+  list-style: none;
+  margin: 1rem 0 0;
+  padding: 0;
+  display: grid;
+  gap: 0.9rem;
+}
+
+/* Der Status steht in Punkt und Wort (siehe .ampel/.karte__wort), nicht in
+   einem Randstreifen - deshalb ringsum derselbe dünne, neutrale Rahmen. */
+.karte {
+  background: var(--karte-bg);
+  border: 1px solid var(--rand);
+  border-radius: var(--radius);
+  padding: 1rem 1.1rem;
+}
+
+.karte__kopf {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  margin-bottom: 0.4rem;
+}
+
+.ampel {
+  width: 0.85rem;
+  height: 0.85rem;
+  border-radius: 50%;
+  flex: none;
+}
+
+.ampel--gruen {
+  background: var(--gruen);
+}
+.ampel--gelb {
+  background: var(--gelb-punkt);
+}
+.ampel--rot {
+  background: var(--rot);
+}
+.ampel--grau {
+  background: var(--grau);
+}
+.ampel--info {
+  background: var(--info);
+}
+
+.karte__name {
+  font-size: 0.8rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--muted);
+}
+
+.karte__wort {
+  margin-inline-start: auto;
+  font-size: 0.8rem;
+  font-weight: 700;
+}
+
+.karte--gruen .karte__wort {
+  color: var(--gruen);
+}
+.karte--gelb .karte__wort {
+  color: var(--gelb);
+}
+.karte--rot .karte__wort {
+  color: var(--rot);
+}
+.karte--grau .karte__wort {
+  color: var(--grau);
+}
+.karte--info .karte__wort {
+  color: var(--info);
+}
+
+.karte__titel {
+  font-size: 1.05rem;
+  margin: 0 0 0.35rem;
+  text-wrap: balance;
+}
+
+.karte__satz {
+  margin: 0.35rem 0 0;
+}
+
+.karte__satz--aktion {
+  color: var(--muted);
+}
+
+.karte__rohdaten {
+  margin-top: 0.6rem;
+}
+
+.karte__rohdaten summary {
+  cursor: pointer;
+  font-size: 0.85rem;
+  color: var(--link);
+}
+
+.karte__rohdaten pre {
+  margin: 0.4rem 0 0;
+  padding: 0.6rem 0.75rem;
+  background: var(--bg);
+  border: 1px solid var(--rand);
+  border-radius: 0.5rem;
+  font-family: var(--mono);
+  font-size: 0.85rem;
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+
+/* Gesamturteil: beantwortet direkt die Frage der Seite, deshalb deutlich
+   größer und mit mehr Abstand als die drei Detail-Karten darunter - ohne
+   breiteren Rand, allein durch Größe und Fläche. */
+.karte--gesamturteil {
+  padding: 1.25rem 1.4rem;
+}
+
+.karte__titel--gross {
+  font-size: 1.4rem;
+}
+
+.info-kasten {
+  margin-top: 2rem;
+  padding: 1rem 1.1rem;
+  border: 1px dashed var(--rand);
+  border-radius: var(--radius);
+  color: var(--muted);
+}
+
+.info-kasten h2 {
+  font-size: 1rem;
+  color: var(--fg);
+  margin: 0 0 0.4rem;
+}
+
+.fuss {
+  margin-top: 2.5rem;
+  font-size: 0.85rem;
+  color: var(--muted);
+}
+
+.fuss a {
+  color: var(--link);
+}
+
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+@media (max-width: 420px) {
+  .eingabe-zeile {
+    flex-direction: column;
+  }
+  input[type='text'] {
+    flex: none;
+    width: 100%;
+  }
+  button {
+    width: 100%;
+  }
+}

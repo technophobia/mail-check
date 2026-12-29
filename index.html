@@ -1,0 +1,91 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Mail-Check: Kann jemand in deinem Namen Mails verschicken?</title>
+<meta name="description" content="Gib deine Domain ein und sieh in einfacher Sprache, ob MX, SPF und DMARC gegen gefälschte Mails in deinem Namen schützen. Läuft komplett im Browser, keine Cookies, kein Tracking." />
+<link rel="stylesheet" href="css/styles.css" />
+</head>
+<body>
+<div class="seite">
+  <header class="kopf">
+    <a class="kopf__marke" href="https://technophobia.dev">technophobia.dev</a>
+  </header>
+
+  <main>
+    <h1>Kann jemand in deinem Namen Mails verschicken?</h1>
+    <p class="unter">
+      Gib deine Domain, deine E-Mail-Adresse oder deine Webadresse ein. Mail-Check schaut dann in
+      einfacher Sprache nach, ob andere leicht Mails fälschen könnten, die so aussehen, als kämen
+      sie von dir. Kurz erklärt: SPF legt fest, welche Server in deinem Namen senden dürfen - DMARC
+      entscheidet, was mit Mails passiert, die sich nicht daran halten.
+    </p>
+
+    <p class="datenschutz-hinweis">
+      Deine Eingabe wird auf die Domain gekürzt und dann an den
+      <a href="https://developers.cloudflare.com/1.1.1.1/encrypted-dns/dns-over-https/make-api-requests/dns-json/">DNS-Dienst von Cloudflare</a>
+      geschickt, um die öffentlichen DNS-Einträge abzufragen. Dabei sieht Cloudflare wie bei jeder
+      Internetverbindung auch deine IP-Adresse. Diese Seite selbst setzt keine Cookies, speichert
+      nichts und schickt nichts an einen eigenen Server.
+    </p>
+
+    <form id="check-form" novalidate>
+      <label for="domain-eingabe">Domain, E-Mail-Adresse oder Webadresse</label>
+      <div class="eingabe-zeile">
+        <input
+          type="text"
+          id="domain-eingabe"
+          name="domain"
+          placeholder="zum Beispiel beispiel.de oder person@beispiel.de"
+          autocomplete="off"
+          autocapitalize="off"
+          spellcheck="false"
+        />
+        <button type="submit" id="absenden">Prüfen</button>
+      </div>
+    </form>
+
+    <div id="eingabe-fehler" class="fehler" aria-live="polite"></div>
+    <p id="lade-anzeige" class="lade-anzeige" hidden aria-live="polite">Wird geprüft ...</p>
+
+    <section aria-labelledby="ergebnis-ueberschrift">
+      <h2 id="ergebnis-ueberschrift" class="sr-only">Ergebnis</h2>
+      <p id="geprueft-domain" class="geprueft-domain"></p>
+      <p id="ergebnis-zusammenfassung" class="ergebnis-zusammenfassung" aria-live="polite"></p>
+      <ul id="ergebnis-liste" class="ergebnis-liste"></ul>
+    </section>
+
+    <section class="info-kasten">
+      <h2>Warum kein DKIM?</h2>
+      <p>
+        DKIM wird hier bewusst nicht geprüft. Dafür braucht man den sogenannten Selektor, also den
+        genauen Namen, unter dem der DKIM-Schlüssel im DNS liegt - und jeder Mail-Anbieter wählt
+        diesen Namen anders (manche sogar mehrere gleichzeitig). Ohne diesen Namen lässt sich DKIM
+        von außen nicht zuverlässig finden. Frag bei deinem Mail-Anbieter nach dem DKIM-Selektor,
+        wenn du das auch prüfen willst.
+      </p>
+    </section>
+
+    <section class="info-kasten">
+      <h2>Was diese Prüfung nicht leistet</h2>
+      <p>
+        Diese Prüfung hat ein paar technische Grenzen, zum Beispiel bei sehr verschachtelten
+        SPF-Einträgen. Details dazu stehen in der README im
+        <a href="https://github.com/technophobia/mail-check">Quelltext</a>.
+      </p>
+    </section>
+  </main>
+
+  <footer class="fuss">
+    <p>
+      Mail-Check ist ein kleines Open-Source-Werkzeug von
+      <a href="https://technophobia.dev">technophobia.dev</a>. Quelltext auf
+      <a href="https://github.com/technophobia/mail-check">GitHub</a>.
+    </p>
+  </footer>
+</div>
+
+<script type="module" src="js/app.js"></script>
+</body>
+</html>
