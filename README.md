@@ -25,7 +25,7 @@ komplett im Browser. Weil die Seite ES-Module lädt, muss sie über einen lokale
 aufgerufen werden (nicht per `file://`):
 
 ```
-python3 -m http.server 8899
+python3 -m http.server 8899 --directory public
 ```
 
 Danach im Browser `http://localhost:8899/` öffnen.
@@ -86,7 +86,7 @@ Fassung, die hier umgesetzt sind:
   eigentliche Domain nie erreichen würden), danach geht es wieder Label für Label aufwärts, bis
   höchstens 8 Abfragen insgesamt gelaufen sind.
   Die Auswahl, welcher gefundene Eintrag gilt, ist eine reine, eigens getestete Funktion
-  (`waehleVererbteDmarcRegel` in `js/dmarc.js`): Die Suche stoppt **nur** bei einem Eintrag mit
+  (`waehleVererbteDmarcRegel` in `public/js/dmarc.js`): Die Suche stoppt **nur** bei einem Eintrag mit
   `psd=n` (das ist selbst die Organisationsdomain) oder `psd=y` (die Organisationsdomain liegt eine
   Ebene darunter, deren Regel also direkt übernommen wird - sie wurde ja bereits ohne eigenen
   Treffer durchlaufen). Ohne `psd=n`/`psd=y` läuft die Suche bis zur letzten Ebene durch, und es
@@ -127,17 +127,26 @@ lädt keine Schriften oder Skripte von anderen Servern.
 ## Aufbau
 
 ```
-index.html        Seite, Formular, Ergebnisbereich
-css/styles.css     Gestaltung, hell/dunkel über prefers-color-scheme
-js/domain.js       Eingabe -> Domain (reine Logik, getestet)
-js/txt.js          Geteilte TXT-Strings zusammenfügen (reine Logik, getestet)
-js/spf.js          SPF-Eintrag auslesen und bewerten (reine Logik, getestet)
-js/dmarc.js        DMARC-Eintrag auslesen und bewerten (reine Logik, getestet)
-js/mx.js           MX-Einträge auslesen und bewerten (reine Logik, getestet)
-js/urteil.js       Gesamturteil aus SPF+DMARC (reine Logik, getestet)
-js/dns.js          DNS over HTTPS abfragen (Netzschicht)
-js/app.js          Verbindet DNS-Abfragen, Auswertung und Anzeige
-test/              Tests für die reine Logik (node --test)
+public/index.html      Seite, Formular, Ergebnisbereich
+public/css/styles.css  Gestaltung, hell/dunkel über prefers-color-scheme
+public/js/domain.js    Eingabe -> Domain (reine Logik, getestet)
+public/js/txt.js       Geteilte TXT-Strings zusammenfügen (reine Logik, getestet)
+public/js/spf.js       SPF-Eintrag auslesen und bewerten (reine Logik, getestet)
+public/js/dmarc.js     DMARC-Eintrag auslesen und bewerten (reine Logik, getestet)
+public/js/mx.js        MX-Einträge auslesen und bewerten (reine Logik, getestet)
+public/js/urteil.js    Gesamturteil aus SPF+DMARC (reine Logik, getestet)
+public/js/dns.js       DNS over HTTPS abfragen (Netzschicht)
+public/js/app.js       Verbindet DNS-Abfragen, Auswertung und Anzeige
+test/                  Tests für die reine Logik (node --test)
+```
+
+## Veröffentlichung
+
+Läuft als Cloudflare Worker `mail-check`, der nur die Dateien aus `public/` ausliefert (siehe
+`wrangler.jsonc`): <https://mail-check.technophobia.dev/>
+
+```
+npx wrangler deploy
 ```
 
 ## Lizenz

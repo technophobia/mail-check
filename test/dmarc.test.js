@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { parseDmarcAntworten, bewerteDmarc, waehleVererbteDmarcRegel, ergaenzeMailkontext } from '../js/dmarc.js';
+import { parseDmarcAntworten, bewerteDmarc, waehleVererbteDmarcRegel, ergaenzeMailkontext } from '../public/js/dmarc.js';
 
 function bewerte(txtListe, extra = {}) {
   const geparst = parseDmarcAntworten(txtListe);

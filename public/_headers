@@ -1,0 +1,4 @@
+/*
+  Content-Security-Policy: default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; connect-src https://cloudflare-dns.com; base-uri 'none'; form-action 'self'; frame-ancestors 'self' https://technophobia.dev https://www.technophobia.dev
+  X-Content-Type-Options: nosniff
+  Referrer-Policy: no-referrer

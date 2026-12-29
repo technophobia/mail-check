@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { parseSpfAntworten, bewerteSpf, ergaenzeMailkontext } from '../js/spf.js';
+import { parseSpfAntworten, bewerteSpf, ergaenzeMailkontext } from '../public/js/spf.js';
 
 function bewerte(txtListe, optionen) {
   return bewerteSpf(parseSpfAntworten(txtListe), optionen);

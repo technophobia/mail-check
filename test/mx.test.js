@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { parseMxAntworten, bewerteMx } from '../js/mx.js';
+import { parseMxAntworten, bewerteMx } from '../public/js/mx.js';
 
 test('keine MX-Einträge ergibt Info (keine Ampelfarbe) und empfaengtMails=false', () => {
   const r = bewerteMx(parseMxAntworten([]));

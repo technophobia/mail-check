@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { frageDns, antwortWerte, DNS_STATUS, istFehlerStatus } from '../js/dns.js';
+import { frageDns, antwortWerte, DNS_STATUS, istFehlerStatus } from '../public/js/dns.js';
 
 test('erfolgreiche Antwort wird durchgereicht', async () => {
   const fakeFetch = async () => ({

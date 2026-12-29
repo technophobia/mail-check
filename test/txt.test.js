@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { parseTxtData } from '../js/txt.js';
+import { parseTxtData } from '../public/js/txt.js';
 
 test('ein einzelner Teilstring wird entquotet', () => {
   assert.equal(parseTxtData('"v=spf1 -all"'), 'v=spf1 -all');

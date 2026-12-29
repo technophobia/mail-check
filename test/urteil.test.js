@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { berechneGesamturteil } from '../js/urteil.js';
+import { berechneGesamturteil } from '../public/js/urteil.js';
 
 test('DMARC rot (kein/fehlerhaftes DMARC) ergibt "Ja, leicht", unabhängig von SPF', () => {
   const r = berechneGesamturteil({ spfStatus: 'gruen', dmarcStatus: 'rot', dmarcAktion: null });

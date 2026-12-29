@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { ermittleDomain, elternDomains, DOMAIN_FEHLER } from '../js/domain.js';
+import { ermittleDomain, elternDomains, DOMAIN_FEHLER } from '../public/js/domain.js';
 
 test('reine Domain bleibt unverändert', () => {
   const r = ermittleDomain('beispiel.de');
