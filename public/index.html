@@ -25,12 +25,21 @@
     </p>
 
     <p class="datenschutz-hinweis">
-      Deine Eingabe wird auf die Domain gekürzt und dann an den
+      Deine Eingabe wird direkt in deinem Browser auf den Domainnamen gekürzt. Zur Prüfung werden
+      dieser Domainname und gegebenenfalls weitere zugehörige DNS-Namen (zum Beispiel die
+      übergeordnete Domain oder das Ziel eines Verweises) über eine verschlüsselte Verbindung beim
       <a href="https://developers.cloudflare.com/1.1.1.1/encrypted-dns/dns-over-https/make-api-requests/dns-json/">DNS-Dienst von Cloudflare</a>
-      geschickt, um die öffentlichen DNS-Einträge abzufragen. Dabei sieht Cloudflare wie bei jeder
-      Internetverbindung auch deine IP-Adresse. Diese Seite selbst setzt keine Cookies, speichert
-      nichts und schickt nichts an einen eigenen Server.
+      abgefragt. Dabei sieht Cloudflare wie bei jeder Internetverbindung auch deine IP-Adresse. Der
+      persönliche Teil deiner E-Mail-Adresse wird dafür nicht benötigt. Diese Seite selbst setzt
+      keine Cookies, speichert nichts und schickt nichts an einen eigenen Server.
     </p>
+
+    <noscript>
+      <p class="noscript-hinweis">
+        Diese Prüfung braucht JavaScript. Ohne JavaScript wird nichts abgeschickt und nichts
+        geprüft - lade die Seite in einem Browser mit aktiviertem JavaScript, um fortzufahren.
+      </p>
+    </noscript>
 
     <form id="check-form" novalidate>
       <label for="domain-eingabe">Domain, E-Mail-Adresse oder Webadresse</label>
@@ -38,13 +47,13 @@
         <input
           type="text"
           id="domain-eingabe"
-          name="domain"
           placeholder="zum Beispiel beispiel.de oder person@beispiel.de"
           autocomplete="off"
           autocapitalize="off"
           spellcheck="false"
+          maxlength="2048"
         />
-        <button type="submit" id="absenden">Prüfen</button>
+        <button type="submit" id="absenden" disabled>Prüfen</button>
       </div>
     </form>
 

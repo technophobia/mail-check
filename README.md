@@ -4,10 +4,17 @@ Ein kleines Werkzeug, das in einfacher Sprache zeigt, ob eine Domain gegen gefä
 abgesichert ist. Du gibst eine Domain, eine E-Mail-Adresse oder eine Webadresse ein, Mail-Check
 kürzt sie auf die Domain und prüft drei DNS-Einträge:
 
-- **MX** - nur zur Einordnung: Empfängt die Domain überhaupt Mails? Fließt bewusst nicht in die
-  Bewertung ein und bekommt deshalb keine Ampelfarbe, sondern ein neutrales "Info"-Label.
+- **MX** - nur zur Einordnung: Empfängt die Domain überhaupt Mails? Fließt bewusst nicht direkt in
+  die Bewertung ein und bekommt deshalb keine Ampelfarbe, sondern ein neutrales "Info"-Label. Das
+  Ergebnis ist dreiwertig: ein vorhandener MX-Eintrag heißt "empfängt Mails", ein sogenannter
+  Null-MX ([RFC 7505](https://www.rfc-editor.org/info/rfc7505)) heißt "nimmt ausdrücklich keine
+  Mails an" - ein ganz **fehlender** MX-Eintrag heißt dagegen nur "unklar", denn nach
+  [RFC 5321, Abschnitt 5.1](https://www.rfc-editor.org/rfc/rfc5321.html#section-5.1) darf ein
+  sendender Server dann ersatzweise die Adresse der Domain selbst versuchen.
 - **SPF** ([RFC 7208](https://www.rfc-editor.org/info/rfc7208)) - Welche Server dürfen in ihrem
-  Namen senden?
+  Namen senden? Der ganze Eintrag wird syntaktisch geprüft (IP-Adressen, Pflichtziele je
+  Mechanismus, Präfixlängen, Makros, `redirect=`/`exp=` höchstens einmal) - nicht nur grob
+  überflogen.
 - **DMARC** ([RFC 9989](https://www.rfc-editor.org/info/rfc9989)) - Was soll mit Mails passieren,
   die weder SPF noch DKIM bestehen?
 
@@ -17,6 +24,19 @@ nur den unsichtbaren "Envelope From", die sichtbare Absenderadresse im Posteinga
 DMARC mit `p=quarantine` oder `p=reject`. Je Befund gibt es außerdem eine eigene Ampel mit Wort
 (nie nur Farbe), einen Satz zur Bedeutung, einen Satz zur Handlungsempfehlung und den rohen
 DNS-Eintrag zum Aufklappen.
+
+Das Gesamturteil berücksichtigt dabei auch die Art des SPF-Befunds, nicht nur dessen Ampelfarbe:
+Ein SPF-Eintrag, der wörtlich jeden Server erlaubt (`+all`, auch über `redirect=` geerbt), kann
+eine für sich genommen strenge DMARC-Regel aushebeln - DMARC gilt laut
+[RFC 9989](https://www.rfc-editor.org/rfc/rfc9989.html) schon dann als bestanden, wenn SPF ODER
+DKIM eine ausgerichtete Pass-Authentifizierung liefert
+([RFC 7208, Abschnitt 5.1](https://www.rfc-editor.org/rfc/rfc7208.html#section-5.1)). Deshalb ist
+das Gesamturteil in diesem Fall immer rot, unabhängig vom DMARC-Status. Ist SPF dagegen nur
+fehlerhaft oder mehrfach vorhanden, während DMARC bereits streng eingestellt ist, wird das
+Gesamturteil gelb ("Konfiguration prüfen") statt grün, weil dabei auch eigene Mails verloren gehen
+können. Fehlt SPF komplett, während DMARC bereits streng eingestellt ist, bleibt das Gesamturteil
+bewusst grün - mit dem Hinweis, dass das nur funktioniert, wenn die Mails stattdessen per DKIM
+unterschrieben sind (das prüft Mail-Check nicht) oder die Domain gar keine Mails verschickt.
 
 ## Starten
 
@@ -111,18 +131,33 @@ Fassung, die hier umgesetzt sind:
   oder DMARC zu verschärfen, weisen ausdrücklich darauf hin, vorher alle sendenden Dienste
   (Postfach, Shop, Newsletter, Kontaktformular) zu sammeln - sonst kann echte Mail verloren gehen.
   `~all` zusammen mit einer bereits verschärften DMARC-Regel (`quarantine`/`reject`) gilt dabei
-  bewusst nicht als Mangel. Zeigt MX, dass die Domain gar keine Mails empfängt, weisen SPF und
-  DMARC zusätzlich darauf hin, dass in diesem Fall auch sofort `-all` beziehungsweise `p=reject`
-  infrage kommt - kein MX heißt aber nicht automatisch, dass auch nichts gesendet wird (zum
-  Beispiel über ein Kontaktformular oder einen externen Versanddienst).
+  bewusst nicht als Mangel. Bestätigt MX ein Null-MX (die Domain nimmt ausdrücklich keine Mails
+  an), weisen SPF und DMARC zusätzlich darauf hin, dass in diesem Fall auch sofort `-all`
+  beziehungsweise `p=reject` infrage kommt - bei einem bloß **fehlenden** MX-Eintrag gilt dieser
+  Zusatz dagegen nicht, denn das heißt nur "unklar", nicht "nein" (siehe oben). Und selbst ein
+  bestätigtes Null-MX heißt nicht automatisch, dass auch nichts gesendet wird (zum Beispiel über
+  ein Kontaktformular oder einen externen Versanddienst).
 
 ## Datenschutz
 
-Mail-Check läuft vollständig im Browser, ohne eigenes Backend. Die eingegebene Domain wird per
-DNS over HTTPS an `cloudflare-dns.com` geschickt, um die öffentlichen DNS-Einträge abzufragen.
-Dabei sieht Cloudflare wie bei jeder Internetverbindung auch deine IP-Adresse. Mehr Daten als die
-geprüfte Domain verlassen den Browser nicht. Die Seite setzt keine Cookies, speichert nichts und
-lädt keine Schriften oder Skripte von anderen Servern.
+Mail-Check läuft vollständig im Browser, ohne eigenes Backend. Deine Eingabe wird direkt im
+Browser auf den Domainnamen gekürzt (der persönliche Teil einer E-Mail-Adresse wird dafür nicht
+gebraucht und verlässt den Browser nicht). Dieser Domainname wird per DNS over HTTPS an
+`cloudflare-dns.com` geschickt, um die öffentlichen DNS-Einträge abzufragen - dabei fragt
+Mail-Check je nach Befund auch zugehörige DNS-Namen ab: bei Subdomains ohne eigenen DMARC-Eintrag
+die übergeordnete(n) Domain(s) (DNS Tree Walk, siehe unten) und bei SPF-Einträgen mit `redirect=`
+das Verweisziel. Die Anfragen werden mit `credentials: 'omit'` und `referrerPolicy: 'no-referrer'`
+gestellt. Cloudflare sieht dabei wie bei jeder Internetverbindung auch deine IP-Adresse. Mehr
+Daten als die geprüfte Domain und diese zugehörigen Namen verlassen den Browser nicht. Die Seite
+setzt keine Cookies, speichert nichts und lädt keine Schriften oder Skripte von anderen Servern.
+Ist JavaScript deaktiviert, zeigt die Seite nur einen Hinweis an und schickt nichts ab - das
+Eingabefeld hat dafür bewusst kein `name`-Attribut, und die Content-Security-Policy verbietet
+jede Formular-Übermittlung (`form-action 'none'`).
+
+## Versionshinweis
+
+Version 0.5.0 wurde zusätzlich von ChatGPT (Astra) geprüft, die gefundenen Fehler sind in 0.5.1
+behoben.
 
 ## Aufbau
 

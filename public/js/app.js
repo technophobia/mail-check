@@ -324,6 +324,7 @@ form.addEventListener('submit', async (ereignis) => {
 
     const urteil = berechneGesamturteil({
       spfStatus: ergebnis.spf.status,
+      spfCode: ergebnis.spf.code,
       dmarcStatus: ergebnis.dmarc.status,
       dmarcAktion: ergebnis.dmarc.aktion,
     });
@@ -356,3 +357,10 @@ form.addEventListener('submit', async (ereignis) => {
     setzeLadezustand(false);
   }
 });
+
+// Der Prüfen-Knopf startet in index.html bewusst deaktiviert (disabled) und
+// wird erst hier, direkt nachdem der submit-Handler oben eingerichtet ist,
+// wieder aktiviert. So kann nie ein Klick ohne eingerichtete Ereignis-
+// behandlung beim Server landen (siehe auch die CSP form-action 'none' und
+// das fehlende name-Attribut am Eingabefeld in index.html).
+absenden.disabled = false;

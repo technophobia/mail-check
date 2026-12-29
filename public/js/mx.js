@@ -4,6 +4,18 @@
 // Mails?") - keine Sicherheitsbewertung wie SPF/DMARC. Deshalb bekommt MX
 // bewusst keine Ampelfarbe (rot/gelb/grün), sondern den neutralen Status
 // "info", und fließt nicht ins Gesamturteil ein (siehe js/urteil.js).
+//
+// empfaengtMails ist dreiwertig, nicht nur ja/nein:
+//   true  - mindestens ein echter MX-Eintrag vorhanden.
+//   false - Null-MX (RFC 7505): die Domain lehnt Mailempfang ausdrücklich ab.
+//   null  - kein MX-Eintrag vorhanden, das heißt aber NICHT sicher "nein".
+//           Nach RFC 5321 Abschnitt 5.1 darf ein sendender Mailserver ohne
+//           MX-Eintrag ersatzweise die Adresse der Domain selbst (A/AAAA)
+//           als impliziten Mailserver versuchen. Nur das bestätigte Null-MX
+//           ist ein sicheres "nein" - deshalb lösen nur js/spf.js und
+//           js/dmarc.js ihre "sofort -all/p=reject"-Zusatzempfehlung
+//           (ergaenzeMailkontext) ausschließlich bei false aus, nicht bei
+//           null (siehe dort).
 
 function parseMxZeile(data) {
   const treffer = String(data || '').trim().match(/^(\d+)\s+(\S+)$/);
@@ -25,13 +37,13 @@ export function bewerteMx(mxEintraege) {
   if (!mxEintraege || mxEintraege.length === 0) {
     return {
       status: 'info',
-      titel: 'Keine MX-Einträge gefunden',
+      titel: 'Kein MX-Eintrag gefunden',
       bedeutung:
-        'Diese Domain scheint aktuell keine Mails zu empfangen. Das kann durchaus so gewollt sein, zum Beispiel bei einer reinen Projekt-Domain.',
+        'Diese Domain hat keinen eigenen MX-Eintrag. Ob sie trotzdem Mails empfangen kann, ist damit nicht sicher geklärt: Ohne MX darf ein sendender Mailserver laut RFC 5321 ersatzweise die Adresse der Domain selbst versuchen.',
       aktion:
-        'Nur wichtig, wenn du über diese Domain Mails empfangen willst: Dann richte beim Anbieter deines Postfachs einen MX-Eintrag ein.',
+        'Nur wichtig, wenn du über diese Domain Mails empfangen willst: Dann richte beim Anbieter deines Postfachs einen MX-Eintrag ein. Ob aktuell wirklich niemand etwas empfängt, lässt sich von hier aus nicht sicher sagen.',
       raw: null,
-      empfaengtMails: false,
+      empfaengtMails: null,
     };
   }
 

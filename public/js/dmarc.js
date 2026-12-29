@@ -259,7 +259,9 @@ export function bewerteDmarc({ geparst, eigeneDomain, abgeleitetVon = null }) {
 }
 
 // Ergänzt die Empfehlung um den Hinweis, dass "p=reject" sofort möglich ist,
-// wenn diese Domain laut MX gar keine Mails verschickt.
+// wenn diese Domain laut MX ausdrücklich keine Mails annimmt (bestätigtes
+// Null-MX, RFC 7505) - bei bloß fehlendem MX ist der Mailempfang dagegen nur
+// unklar (siehe js/mx.js), dafür gilt dieser Zusatz NICHT.
 export function ergaenzeMailkontext(dmarcErgebnis, { empfaengtMails }) {
   if (empfaengtMails) return dmarcErgebnis;
   if (dmarcErgebnis.status !== 'rot' && dmarcErgebnis.status !== 'gelb') return dmarcErgebnis;

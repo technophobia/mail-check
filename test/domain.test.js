@@ -116,3 +116,65 @@ test('abschließender Punkt (DNS-Schreibweise) wird entfernt, es bleibt dieselbe
   assert.equal(r.ok, true);
   assert.equal(r.domain, 'beispiel.de');
 });
+
+// --- S04: Eingabe kann sonst zur Prüfung der falschen Domain führen ---
+
+test('E-Mail mit www-Subdomain prüft die Subdomain, kein automatisches www-Entfernen bei Mailadressen', () => {
+  const r = ermittleDomain('person@www.example.org');
+  assert.equal(r.ok, true);
+  assert.equal(r.domain, 'www.example.org');
+});
+
+test('Webadresse ohne Schema mit E-Mail im Query-String prüft trotzdem die Hauptdomain', () => {
+  const r = ermittleDomain('example.org?email=person@example.net');
+  assert.equal(r.ok, true);
+  assert.equal(r.domain, 'example.org');
+});
+
+test('mailto-Link mit E-Mail im Query-String (subject=) verwechselt deren "@" nicht mit dem eigentlichen Ziel', () => {
+  const r = ermittleDomain('mailto:a@b.de?subject=x@y.de');
+  assert.equal(r.ok, true);
+  assert.equal(r.domain, 'b.de');
+});
+
+test('URL mit Benutzerteil (user:pw@host) prüft den Host, nicht den Benutzerteil', () => {
+  const r = ermittleDomain('https://user:pw@example.org/');
+  assert.equal(r.ok, true);
+  assert.equal(r.domain, 'example.org');
+});
+
+test('schemalose Eingabe mit "@" im Pfad wird nicht als E-Mail-Adresse missverstanden', () => {
+  const r = ermittleDomain('example.org/@user/page');
+  assert.equal(r.ok, true);
+  assert.equal(r.domain, 'example.org');
+});
+
+test('vollständige URL mit "@" im Pfad wird über die URL-API korrekt aufgelöst', () => {
+  const r = ermittleDomain('https://example.org/@user/page');
+  assert.equal(r.ok, true);
+  assert.equal(r.domain, 'example.org');
+});
+
+test('leeres Label (doppelter Punkt) wird abgelehnt', () => {
+  const r = ermittleDomain('beispiel..de');
+  assert.equal(r.ok, false);
+  assert.equal(r.grund, DOMAIN_FEHLER.UNGUELTIG);
+});
+
+test('zu langes Label (über 63 Zeichen) wird abgelehnt', () => {
+  const r = ermittleDomain('a'.repeat(64) + '.de');
+  assert.equal(r.ok, false);
+  assert.equal(r.grund, DOMAIN_FEHLER.UNGUELTIG);
+});
+
+test('Bindestrich am Labelrand wird abgelehnt', () => {
+  assert.equal(ermittleDomain('-beispiel.de').ok, false);
+  assert.equal(ermittleDomain('beispiel-.de').ok, false);
+  assert.equal(ermittleDomain('bei-spiel.de').ok, true);
+});
+
+test('Unterstrich in der Domain wird abgelehnt', () => {
+  const r = ermittleDomain('bei_spiel.de');
+  assert.equal(r.ok, false);
+  assert.equal(r.grund, DOMAIN_FEHLER.UNGUELTIG);
+});

@@ -206,6 +206,16 @@ input:disabled {
   margin: 0.25rem 0 0;
 }
 
+.noscript-hinweis {
+  color: var(--rot);
+  font-weight: 600;
+  background: var(--karte-bg);
+  border: 1px solid var(--rand);
+  border-radius: var(--radius);
+  padding: 0.75rem 1rem;
+  margin: 0 0 1.75rem;
+}
+
 .lade-anzeige {
   color: var(--muted);
   margin: 0.5rem 0 0;

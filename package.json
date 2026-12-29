@@ -1,6 +1,6 @@
 {
   "name": "mail-check",
-  "version": "0.5.0",
+  "version": "0.5.1",
   "private": true,
   "description": "Prüft in einfacher Sprache, ob eine Domain gegen Mail-Fälschung abgesichert ist (MX, SPF, DMARC).",
   "license": "MIT",

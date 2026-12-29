@@ -35,6 +35,8 @@ export async function frageDns(name, typ, { timeoutMs = 8000, fetchImpl = fetch 
     const url = `${DOH_ENDPUNKT}?name=${encodeURIComponent(name)}&type=${encodeURIComponent(typ)}`;
     const antwort = await fetchImpl(url, {
       headers: { accept: 'application/dns-json' },
+      credentials: 'omit',
+      referrerPolicy: 'no-referrer',
       signal: controller.signal,
     });
     if (!antwort.ok) {
